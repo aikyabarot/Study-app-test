@@ -1,0 +1,42 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===== PRODUCTION SECURITY RULES =====
+    // These rules enforce proper access control
+    // Deploy these when ready for production
+    
+    // Allow users to read/write their own profile only
+    match /users/{userId} {
+      allow read, write: if request.auth.uid == userId;
+      
+      // Quiz attempts: user can read/write their own attempts
+      match /quiz_attempts/{attemptId} {
+        allow read, write: if request.auth.uid == userId;
+      }
+    }
+    
+    // Questions: public read, admin write only
+    match /questions/{questionId} {
+      allow read: if true;
+      allow write: if request.auth.uid != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+    
+    // User progress: read/write own progress only
+    match /user_progress/{userId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+    
+    // Topics: public read, admin write
+    match /topics/{topicId} {
+      allow read: if true;
+      allow write: if request.auth.uid != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+    
+    // Admin-only collections
+    match /admins/{docId} {
+      allow read, write: if request.auth.uid != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+  }
+}
