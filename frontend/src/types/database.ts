@@ -258,5 +258,3 @@ export interface TopPerformer {
  * - AI tutor has write access to answers
  * - Real-time listeners on user's own data only
  */
-
-export type { User, Topic, Question, UserProgress, UserResponse, Quiz, QuizAttempt, Doubt, StudySession, UserGoals, UserNotifications, Analytics };

@@ -3,7 +3,6 @@
 import React from 'react';
 import { QuizQuestion } from '@/services/quizService';
 import { Card } from './Card';
-import { Button } from './Button';
 
 interface QuestionCardProps {
   question: QuizQuestion;
