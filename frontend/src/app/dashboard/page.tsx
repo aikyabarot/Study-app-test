@@ -95,10 +95,18 @@ export default function DashboardPage() {
             <div className="space-y-4">
               <h2 className="text-2xl font-bold text-gray-900">Quick Actions</h2>
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="primary" className="w-full">
+                <Button 
+                  variant="primary" 
+                  className="w-full"
+                  onClick={() => router.push('/quiz')}
+                >
                   📝 Start Quiz
                 </Button>
-                <Button variant="primary" className="w-full">
+                <Button 
+                  variant="primary" 
+                  className="w-full"
+                  onClick={() => router.push('/progress')}
+                >
                   📊 View Progress
                 </Button>
                 <Button variant="secondary" className="w-full">
