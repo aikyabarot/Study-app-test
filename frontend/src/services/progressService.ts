@@ -1,190 +1,152 @@
-import { db } from './firebase';
-import { doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
+// Simple local progress service - No Firebase required
+// Uses localStorage to track user progress
 
 export interface UserProgress {
-  uid: string;
+  userId: string;
   totalQuestionsAttempted: number;
   correctAnswers: number;
   currentStreak: number;
   maxStreak: number;
-  lastStudyDate: string;
-  accuracy: number;
-  topicProgress: Record<
-    string,
-    {
-      questionsAttempted: number;
-      correctAnswers: number;
-      accuracy: number;
-      lastAttempted: string;
-    }
-  >;
-  updatedAt: string;
+  lastStudyDate: string | null;
+  topicsStudied: Record<string, {
+    attempted: number;
+    correct: number;
+    lastStudied: string;
+  }>;
+  weeklyGoal: number;
+  questionsThisWeek: number;
 }
 
-// Get or create user progress
-export const getUserProgress = async (uid: string): Promise<UserProgress> => {
-  try {
-    const progressRef = doc(db, 'user_progress', uid);
-    const progressDoc = await getDoc(progressRef);
+const PROGRESS_KEY = 'neet_pg_user_progress';
 
-    if (progressDoc.exists()) {
-      return progressDoc.data() as UserProgress;
+// Default progress for new users
+const getDefaultProgress = (userId: string): UserProgress => ({
+  userId,
+  totalQuestionsAttempted: 0,
+  correctAnswers: 0,
+  currentStreak: 0,
+  maxStreak: 0,
+  lastStudyDate: null,
+  topicsStudied: {},
+  weeklyGoal: 50,
+  questionsThisWeek: 0,
+});
+
+// Get user progress from localStorage
+export const getUserProgress = async (userId: string): Promise<UserProgress> => {
+  if (typeof window === 'undefined') return getDefaultProgress(userId);
+
+  const stored = localStorage.getItem(PROGRESS_KEY);
+  if (stored) {
+    try {
+      return JSON.parse(stored) as UserProgress;
+    } catch {
+      // If parse fails, return default
     }
-
-    // Create new progress record
-    const newProgress: UserProgress = {
-      uid,
-      totalQuestionsAttempted: 0,
-      correctAnswers: 0,
-      currentStreak: 0,
-      maxStreak: 0,
-      lastStudyDate: new Date().toISOString(),
-      accuracy: 0,
-      topicProgress: {},
-      updatedAt: new Date().toISOString(),
-    };
-
-    await setDoc(progressRef, newProgress);
-    return newProgress;
-  } catch (error) {
-    console.error('Error getting user progress:', error);
-    throw error;
   }
+
+  return getDefaultProgress(userId);
 };
 
-// Update progress after a quiz attempt
+// Update progress after a quiz
 export const updateProgressAfterQuiz = async (
-  uid: string,
-  topicId: string | undefined,
+  userId: string,
   questionsAttempted: number,
-  correctAnswers: number
+  correctAnswers: number,
+  topicId?: string
 ): Promise<void> => {
-  try {
-    const progressRef = doc(db, 'user_progress', uid);
-    const today = new Date().toDateString();
-    const yesterday = new Date(Date.now() - 86400000).toDateString();
+  if (typeof window === 'undefined') return;
 
-    // Get current progress
-    const currentProgress = await getUserProgress(uid);
-    const lastStudyDate = new Date(currentProgress.lastStudyDate).toDateString();
+  const progress = await getUserProgress(userId);
+  const today = new Date().toISOString().split('T')[0];
 
-    // Calculate streak
-    let currentStreak = currentProgress.currentStreak;
-    if (lastStudyDate === today) {
-      // Already studied today, maintain streak
-      currentStreak = currentProgress.currentStreak;
-    } else if (lastStudyDate === yesterday) {
-      // Studied yesterday, increment streak
-      currentStreak = currentProgress.currentStreak + 1;
-    } else {
-      // Broke the streak
-      currentStreak = 1;
+  // Update totals
+  progress.totalQuestionsAttempted += questionsAttempted;
+  progress.correctAnswers += correctAnswers;
+  progress.questionsThisWeek += questionsAttempted;
+
+  // Update streak
+  const lastDate = progress.lastStudyDate;
+  if (lastDate) {
+    const lastStudy = new Date(lastDate);
+    const todayDate = new Date(today);
+    const diffDays = Math.floor((todayDate.getTime() - lastStudy.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (diffDays === 1) {
+      // Consecutive day - increase streak
+      progress.currentStreak += 1;
+    } else if (diffDays > 1) {
+      // Streak broken
+      progress.currentStreak = 1;
     }
-
-    const maxStreak = Math.max(currentStreak, currentProgress.maxStreak);
-
-    // Update overall progress
-    const newTotalAttempted = currentProgress.totalQuestionsAttempted + questionsAttempted;
-    const newTotalCorrect = currentProgress.correctAnswers + correctAnswers;
-    const newAccuracy = newTotalAttempted > 0 ? (newTotalCorrect / newTotalAttempted) * 100 : 0;
-
-    // Update topic progress if provided
-    const topicProgress = { ...currentProgress.topicProgress };
-    if (topicId) {
-      const currentTopic = topicProgress[topicId] || {
-        questionsAttempted: 0,
-        correctAnswers: 0,
-        accuracy: 0,
-        lastAttempted: new Date().toISOString(),
-      };
-
-      const newTopicAttempted = currentTopic.questionsAttempted + questionsAttempted;
-      const newTopicCorrect = currentTopic.correctAnswers + correctAnswers;
-      const topicAccuracy = newTopicAttempted > 0 ? (newTopicCorrect / newTopicAttempted) * 100 : 0;
-
-      topicProgress[topicId] = {
-        questionsAttempted: newTopicAttempted,
-        correctAnswers: newTopicCorrect,
-        accuracy: topicAccuracy,
-        lastAttempted: new Date().toISOString(),
-      };
-    }
-
-    // Update document
-    await updateDoc(progressRef, {
-      totalQuestionsAttempted: newTotalAttempted,
-      correctAnswers: newTotalCorrect,
-      accuracy: Math.round(newAccuracy * 100) / 100,
-      currentStreak,
-      maxStreak,
-      lastStudyDate: new Date().toISOString(),
-      topicProgress,
-      updatedAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    console.error('Error updating progress:', error);
-    throw error;
+    // Same day - no change to streak
+  } else {
+    // First study day
+    progress.currentStreak = 1;
   }
+
+  // Update max streak
+  if (progress.currentStreak > progress.maxStreak) {
+    progress.maxStreak = progress.currentStreak;
+  }
+
+  progress.lastStudyDate = today;
+
+  // Update topic stats
+  if (topicId) {
+    if (!progress.topicsStudied[topicId]) {
+      progress.topicsStudied[topicId] = {
+        attempted: 0,
+        correct: 0,
+        lastStudied: today,
+      };
+    }
+    progress.topicsStudied[topicId].attempted += questionsAttempted;
+    progress.topicsStudied[topicId].correct += correctAnswers;
+    progress.topicsStudied[topicId].lastStudied = today;
+  }
+
+  // Save to localStorage
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
 };
 
 // Get topic-wise accuracy
-export const getTopicAccuracy = async (uid: string): Promise<Record<string, number>> => {
-  try {
-    const progress = await getUserProgress(uid);
-    const topicAccuracy: Record<string, number> = {};
+export const getTopicAccuracy = async (userId: string): Promise<Record<string, number>> => {
+  const progress = await getUserProgress(userId);
+  const accuracy: Record<string, number> = {};
 
-    Object.entries(progress.topicProgress).forEach(([topicId, data]) => {
-      topicAccuracy[topicId] = Math.round(data.accuracy * 100) / 100;
-    });
-
-    return topicAccuracy;
-  } catch (error) {
-    console.error('Error getting topic accuracy:', error);
-    return {};
+  for (const [topicId, stats] of Object.entries(progress.topicsStudied)) {
+    if (stats.attempted > 0) {
+      accuracy[topicId] = Math.round((stats.correct / stats.attempted) * 100);
+    }
   }
+
+  return accuracy;
 };
 
 // Get streak info
-export const getStreakInfo = async (
-  uid: string
-): Promise<{ currentStreak: number; maxStreak: number; lastStudyDate: string }> => {
-  try {
-    const progress = await getUserProgress(uid);
-    return {
-      currentStreak: progress.currentStreak,
-      maxStreak: progress.maxStreak,
-      lastStudyDate: progress.lastStudyDate,
-    };
-  } catch (error) {
-    console.error('Error getting streak info:', error);
-    return { currentStreak: 0, maxStreak: 0, lastStudyDate: new Date().toISOString() };
-  }
+export const getStreakInfo = async (userId: string): Promise<{ current: number; max: number }> => {
+  const progress = await getUserProgress(userId);
+  return {
+    current: progress.currentStreak,
+    max: progress.maxStreak,
+  };
 };
 
-// Calculate overall statistics
-export const calculateStats = async (uid: string) => {
-  try {
-    const progress = await getUserProgress(uid);
+// Calculate stats from progress
+export const calculateStats = async (userId: string) => {
+  const progress = await getUserProgress(userId);
 
-    return {
-      totalQuestionsAttempted: progress.totalQuestionsAttempted,
-      correctAnswers: progress.correctAnswers,
-      accuracy: progress.accuracy,
-      currentStreak: progress.currentStreak,
-      maxStreak: progress.maxStreak,
-      lastStudyDate: progress.lastStudyDate,
-      topicsStudied: Object.keys(progress.topicProgress).length,
-    };
-  } catch (error) {
-    console.error('Error calculating stats:', error);
-    return {
-      totalQuestionsAttempted: 0,
-      correctAnswers: 0,
-      accuracy: 0,
-      currentStreak: 0,
-      maxStreak: 0,
-      lastStudyDate: new Date().toISOString(),
-      topicsStudied: 0,
-    };
-  }
+  return {
+    totalQuestionsAttempted: progress.totalQuestionsAttempted,
+    correctAnswers: progress.correctAnswers,
+    accuracy: progress.totalQuestionsAttempted > 0
+      ? Math.round((progress.correctAnswers / progress.totalQuestionsAttempted) * 100)
+      : 0,
+    currentStreak: progress.currentStreak,
+    maxStreak: progress.maxStreak,
+    topicsStudied: Object.keys(progress.topicsStudied).length,
+    weeklyProgress: progress.questionsThisWeek,
+    weeklyGoal: progress.weeklyGoal,
+  };
 };

@@ -27,17 +27,17 @@ if (typeof window !== 'undefined') {
 // Initialize Firebase Admin SDK
 try {
   const serviceAccountPath = path.join(__dirname, 'serviceAccountKey.json');
-  
+
   try {
     // Try to load service account key
     const serviceAccount = require(serviceAccountPath);
-    
+
     if (!admin.apps.length) {
       admin.initializeApp({
         credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
       });
     }
-    
+
     console.log('✅ Firebase Admin SDK initialized');
   } catch (error) {
     console.error('❌ Could not load service account key');
@@ -66,7 +66,7 @@ const topics = [
 // Questions data generator (simplified for admin use)
 function generateQuestions() {
   const questions: any[] = [];
-  
+
   const questionTemplates = [
     {
       topic: 'anatomy-cardio',
@@ -126,7 +126,7 @@ async function initializeFirebase() {
     // Step 1: Create topics collection
     console.log('📝 Creating topics collection...');
     const topicsRef = db.collection('topics');
-    
+
     for (const topic of topics) {
       await topicsRef.doc(topic.id).set(topic);
     }
@@ -136,7 +136,7 @@ async function initializeFirebase() {
     console.log('📚 Creating sample questions...');
     const questions = generateQuestions();
     const questionsRef = db.collection('questions');
-    
+
     // Use batch write for efficiency
     const batchSize = 500;
     let batch = db.batch();
@@ -164,7 +164,7 @@ async function initializeFirebase() {
     console.log('👤 Creating sample user structure...');
     const sampleUserId = 'sample_user_' + Date.now();
     const usersRef = db.collection('users');
-    
+
     await usersRef.doc(sampleUserId).set({
       email: 'sample@example.com',
       name: 'Sample User',
@@ -177,7 +177,7 @@ async function initializeFirebase() {
     // Step 4: Create user progress
     console.log('📊 Creating sample user progress...');
     const progressRef = db.collection('user_progress');
-    
+
     await progressRef.doc(sampleUserId).set({
       uid: sampleUserId,
       totalQuestionsAttempted: 0,
@@ -191,7 +191,7 @@ async function initializeFirebase() {
     });
     console.log(`✅ Created user progress\n`);
 
-    console.log('=' * 50);
+    console.log('='.repeat(50));
     console.log('🎉 Firebase initialization complete!\n');
     console.log('✅ Collections created:');
     console.log('   - topics (7 topics)');

@@ -1,43 +1,47 @@
-'use client';
-
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { signIn } from '@/services/authService';
-import { Button } from './Button';
-import { Input } from './Input';
-import Link from 'next/link';
+import React, { useState } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
+import { signIn } from '@/services/authService'
+import { Button } from './Button'
+import { Input } from './Input'
 
 export const LoginForm: React.FC = () => {
-  const router = useRouter();
-  const [formData, setFormData] = useState({ email: '', password: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate()
+  const [formData, setFormData] = useState({ email: '', password: '' })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [loading, setLoading] = useState(false)
 
   const validateForm = () => {
-    const newErrors: Record<string, string> = {};
-    if (!formData.email.includes('@')) newErrors.email = 'Valid email is required';
-    if (formData.password.length < 6) newErrors.password = 'Password is required';
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
+    const newErrors: Record<string, string> = {}
+    if (!formData.email.includes('@')) newErrors.email = 'Valid email is required'
+    if (formData.password.length < 6) newErrors.password = 'Password is required'
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm()) return;
+    e.preventDefault()
+    if (!validateForm()) return
 
-    setLoading(true);
+    setLoading(true)
     try {
-      await signIn(formData.email, formData.password);
-      router.push('/dashboard');
+      await signIn(formData.email, formData.password)
+      navigate('/dashboard')
     } catch (error) {
-      setErrors({ submit: error instanceof Error ? error.message : 'Login failed' });
+      setErrors({ submit: error instanceof Error ? error.message : 'Login failed' })
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Login credentials hint */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+        <p className="text-sm text-blue-800 font-medium">Demo Credentials:</p>
+        <p className="text-sm text-blue-700">Email: <code className="bg-blue-100 px-1 rounded">janvi@example.com</code></p>
+        <p className="text-sm text-blue-700">Password: <code className="bg-blue-100 px-1 rounded">janvi123</code></p>
+      </div>
+
       <Input
         label="Email"
         type="email"
@@ -60,10 +64,10 @@ export const LoginForm: React.FC = () => {
       </Button>
       <p className="text-center text-gray-600">
         Don't have an account?{' '}
-        <Link href="/auth/signup" className="text-blue-600 hover:underline font-medium">
+        <Link to="/signup" className="text-blue-600 hover:underline font-medium">
           Sign up
         </Link>
       </p>
     </form>
-  );
-};
+  )
+}

@@ -1,0 +1,17 @@
+{
+    "name": "neet-pg-scripts",
+    "version": "1.0.0",
+    "description": "Firebase initialization scripts for NEET PG Exam Prep",
+    "private": true,
+    "scripts": {
+        "init-firebase": "ts-node init-firebase.ts"
+    },
+    "dependencies": {
+        "firebase-admin": "^11.5.0"
+    },
+    "devDependencies": {
+        "@types/node": "^20.10.6",
+        "ts-node": "^10.9.2",
+        "typescript": "^5.3.3"
+    }
+}
